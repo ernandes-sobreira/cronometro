@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cronômetro de atividade</title>
+<style>
+  :root{ --border:#e5e7eb; --text:#111827; --muted:#6b7280;
+         --accent:#0f766e; --blue:#2563eb; --orange:#ea580c; --red:#dc2626; --purple:#7c3aed; }
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:600px;margin:0 auto;padding:32px 20px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  #painel{background:#fff;border:2px solid var(--accent);border-radius:16px;padding:20px 22px}
+  #tempo{font:700 56px/1.1 ui-monospace,Menlo,Consolas,monospace;color:var(--accent);text-align:center;
+         letter-spacing:1px;font-variant-numeric:tabular-nums}
+  #estado{text-align:center;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px}
+  #estado.on{color:var(--red)}
+  .linhas{border-top:1px solid var(--border);margin-top:14px;padding-top:12px;display:grid;gap:6px}
+  .linha{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+  .linha span:first-child{color:var(--muted);white-space:nowrap}
+  .linha span:last-child{font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #agora{color:var(--blue)} #emUso{color:var(--accent)} #parado{color:var(--orange)} #fora{color:var(--purple)}
+  .botoes{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  button{font:600 14px system-ui,sans-serif;border-radius:10px;border:1px solid var(--border);background:#fff;
+         color:var(--text);padding:9px 16px;cursor:pointer}
+  button:hover{background:#f9fafb}
+  button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.pri:hover{background:#0d5f59}
+  .card{border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-top:18px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  .card p{font-size:14px;color:var(--muted);margin:8px 0 0}
+  .campo{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  input[type=text]{flex:1;min-width:180px;font:14px system-ui,sans-serif;padding:9px 12px;border:1px solid var(--border);
+         border-radius:10px;color:var(--text)}
+  .aviso{font-size:13px;margin-top:8px;min-height:18px}
+  .aviso.erro{color:var(--red)} .aviso.ok{color:var(--accent)}
+  body.pip{padding:8px}
+  body.pip #painel{border:none;padding:4px 6px}
+  body.pip #tempo{font-size:44px}
+  body.pip .linha{font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Cronômetro de atividade</h1>
+  <p class="sub">Inicie, abra a janela flutuante e trabalhe normalmente. No fim, gere o relatório em Word.</p>
+
+  <div id="suporte">
+    <div id="painel">
+      <div id="estado">Parado</div>
+      <div id="tempo">00:00:00</div>
+      <div class="botoes">
+        <button class="pri" id="btIniciar">Iniciar</button>
+        <button id="btZerar">Zerar</button>
+      </div>
+      <div class="linhas">
+        <div class="linha"><span>Agora</span><span id="agora"></span></div>
+        <div class="linha"><span>Início</span><span id="inicio">-</span></div>
+        <div class="linha"><span>Local</span><span id="localTxt">-</span></div>
+        <div class="linha"><span>Em primeiro plano</span><span id="atual">-</span></div>
+        <div class="linha"><span>Uso ativo no Chrome</span><span id="emUso">-</span></div>
+        <div class="linha"><span>Fora do Chrome</span><span id="fora">-</span></div>
+        <div class="linha"><span>Sem teclado e mouse</span><span id="parado">-</span></div>
+        <div class="linha"><span>Abas novas e páginas</span><span id="abas">-</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Janela flutuante e relatório</h2>
+    <div class="botoes" style="justify-content:flex-start;margin-top:0">
+      <button class="pri" id="btPip">Abrir janela flutuante</button>
+      <button id="btWord">Gerar relatório em Word</button>
+    </div>
+    <div class="aviso" id="avisoPip"></div>
+    <p>A janela flutuante fica por cima de qualquer programa. O relatório pode ser gerado a qualquer momento.</p>
+  </div>
+
+  <div class="card">
+    <h2>Identificação do relatório</h2>
+    <div class="campo"><input type="text" id="nome" placeholder="Nome" maxlength="80"></div>
+    <div class="campo"><input type="text" id="atividade" placeholder="Atividade realizada" maxlength="120"></div>
+    <div class="campo">
+      <input type="text" id="local" placeholder="Local, digitado ou pelo GPS" maxlength="100">
+      <button id="btGps">Usar GPS</button>
+    </div>
+    <div class="aviso" id="avisoGps"></div>
+  </div>
+
+  <div class="card">
+    <h2>O que é registrado</h2>
+    <p>Com o cronômetro em andamento, a extensão anota a aba em primeiro plano, as páginas abertas, o tempo fora do Chrome
+       e o tempo sem teclado e mouse. Os dados ficam só neste computador. O Chrome não informa o nome dos outros programas usados.</p>
+  </div>
+</div>
+<script src="docx-min.js"></script>
+<script src="relatorio.js"></script>
+<script src="painel.js"></script>
+</body>
+</html>

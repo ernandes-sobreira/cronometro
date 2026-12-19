@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cronômetro de atividade</title>
+<style>
+  :root{
+    --bg:#ffffff; --border:#e5e7eb; --text:#111827; --muted:#6b7280;
+    --accent:#0f766e; --blue:#2563eb; --orange:#ea580c; --red:#dc2626; --soft:#f0fdfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:32px 20px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  #painel{background:#fff;border:2px solid var(--accent);border-radius:16px;padding:20px 22px}
+  #tempo{font:700 56px/1.1 ui-monospace,Menlo,Consolas,monospace;color:var(--accent);
+         text-align:center;letter-spacing:1px;font-variant-numeric:tabular-nums}
+  #estado{text-align:center;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px}
+  #estado.on{color:var(--red)}
+  .linhas{border-top:1px solid var(--border);margin-top:14px;padding-top:12px;display:grid;gap:6px}
+  .linha{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+  .linha span:first-child{color:var(--muted);white-space:nowrap}
+  .linha span:last-child{font-weight:600;text-align:right}
+  #agora{color:var(--blue)}
+  #ativo{color:var(--accent)} #ocioso{color:var(--orange)}
+  .botoes{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  button{font:600 14px system-ui,sans-serif;border-radius:10px;border:1px solid var(--border);
+         background:#fff;color:var(--text);padding:9px 16px;cursor:pointer}
+  button:hover{background:#f9fafb}
+  button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.pri:hover{background:#0d5f59}
+  .card{border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-top:18px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  .card p{font-size:14px;color:var(--muted);margin:8px 0 0}
+  .campo{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=text]{flex:1;min-width:180px;font:14px system-ui,sans-serif;padding:9px 12px;
+        border:1px solid var(--border);border-radius:10px;color:var(--text)}
+  .aviso{font-size:13px;margin-top:8px;min-height:18px}
+  .aviso.erro{color:var(--red)} .aviso.ok{color:var(--accent)}
+  /* janela flutuante */
+  body.pip{padding:10px}
+  body.pip #painel{border:none;padding:4px 6px}
+  body.pip #tempo{font-size:44px}
+  body.pip .linha{font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Cronômetro de atividade</h1>
+  <p class="sub">Versão simples, direto na página. Inicie, abra a janela flutuante e tire o print com o seu trabalho ao fundo.</p>
+
+  <div id="suporte">
+    <div id="painel">
+      <div id="estado">Parado</div>
+      <div id="tempo">00:00:00</div>
+      <div class="botoes">
+        <button class="pri" id="btIniciar">Iniciar</button>
+        <button id="btZerar">Zerar</button>
+      </div>
+      <div class="linhas">
+        <div class="linha"><span>Agora</span><span id="agora"></span></div>
+        <div class="linha"><span>Início</span><span id="inicio">-</span></div>
+        <div class="linha"><span>Local</span><span id="localTxt">-</span></div>
+        <div class="linha"><span>Ativo no computador</span><span id="ativo">-</span></div>
+        <div class="linha"><span>Ocioso ou tela bloqueada</span><span id="ocioso">-</span></div>
+        <div class="linha"><span>Pausas detectadas</span><span id="pausas">-</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="border-color:var(--accent);background:var(--soft)">
+    <h2>Versão completa, com relatório em Word</h2>
+    <p style="margin-top:0">A extensão para Chrome registra as abas usadas, as páginas abertas, o tempo fora do Chrome
+       e o tempo sem teclado e mouse. No fim, gera um relatório em Word.</p>
+    <p><a href="cronometro-extensao.zip" download style="color:var(--accent);font-weight:600">Baixar a extensão (zip)</a></p>
+    <p>Para instalar: extraia o zip, abra chrome://extensions, ligue o Modo do desenvolvedor,
+       clique em Carregar sem compactação e escolha a pasta extraída. Depois clique no ícone do cronômetro.</p>
+  </div>
+
+  <div class="card">
+    <h2>Janela flutuante</h2>
+    <button class="pri" id="btPip">Abrir janela flutuante</button>
+    <div class="aviso" id="avisoPip"></div>
+    <p>A janela fica por cima de qualquer programa. Funciona no Chrome e no Edge de computador.</p>
+  </div>
+
+  <div class="card">
+    <h2>Local</h2>
+    <div class="campo">
+      <input type="text" id="localInput" placeholder="Digite o local ou use o GPS" maxlength="80">
+      <button id="btGps">Usar GPS</button>
+    </div>
+    <div class="aviso" id="avisoGps"></div>
+  </div>
+
+  <div class="card">
+    <h2>Atividade do computador</h2>
+    <button id="btAtividade">Ativar detecção de atividade</button>
+    <div class="aviso" id="avisoAtv"></div>
+    <p>O navegador informa apenas se há uso de teclado e mouse e se a tela está bloqueada.
+       Uma página não consegue ver quantas abas ou quais programas estão abertos.</p>
+  </div>
+</div>
+
+<script>
+const cache = {};
+const $ = id => cache[id] || (cache[id] = document.getElementById(id)); // o painel muda de janela, por isso guarda as referencias
+const CHAVE = 'cronometro-atividade-v1';
+const LIMITE_OCIOSO = 60000; // minimo aceito pelo navegador
+
+let st = { rodando:false, inicioMs:null, acumulado:0, primeiroInicio:null,
+           ativoMs:0, ociosoMs:0, pausas:0, local:'' };
+let detector = null, usuarioAtivo = true, ultimoTick = Date.now();
+let janelaPip = null, timerPip = null;
+
+function salvar(){ try{ localStorage.setItem(CHAVE, JSON.stringify(st)); }catch(e){} }
+function carregar(){
+  try{ const s = JSON.parse(localStorage.getItem(CHAVE)); if(s) st = Object.assign(st, s); }catch(e){}
+}
+
+function fmt(ms){
+  const t = Math.floor(ms/1000), h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60;
+  return [h,m,s].map(n => String(n).padStart(2,'0')).join(':');
+}
+function decorrido(){ return st.acumulado + (st.rodando ? Date.now() - st.inicioMs : 0); }
+
+function tick(){
+  const agora = Date.now(), delta = Math.min(agora - ultimoTick, 5000);
+  ultimoTick = agora;
+  if(st.rodando && detector){
+    if(usuarioAtivo) st.ativoMs += delta; else st.ociosoMs += delta;
+  }
+  render();
+}
+
+function render(){
+  const d = new Date();
+  $('tempo').textContent = fmt(decorrido());
+  $('agora').textContent = d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})
+                           + ' ' + d.toLocaleTimeString('pt-BR');
+  $('inicio').textContent = st.primeiroInicio
+      ? new Date(st.primeiroInicio).toLocaleString('pt-BR') : '-';
+  $('localTxt').textContent = st.local || '-';
+  $('estado').textContent = st.rodando ? 'Em andamento' : (decorrido() > 0 ? 'Pausado' : 'Parado');
+  $('estado').className = st.rodando ? 'on' : '';
+  $('btIniciar').textContent = st.rodando ? 'Pausar' : (decorrido() > 0 ? 'Continuar' : 'Iniciar');
+  if(detector){
+    $('ativo').textContent = fmt(st.ativoMs);
+    $('ocioso').textContent = fmt(st.ociosoMs);
+    $('pausas').textContent = String(st.pausas);
+  }else{
+    $('ativo').textContent = $('ocioso').textContent = $('pausas').textContent = '-';
+  }
+}
+
+$('btIniciar').onclick = () => {
+  if(st.rodando){ st.acumulado = decorrido(); st.rodando = false; st.inicioMs = null; }
+  else{ st.rodando = true; st.inicioMs = Date.now(); if(!st.primeiroInicio) st.primeiroInicio = Date.now(); }
+  salvar(); render();
+};
+$('btZerar').onclick = () => {
+  st = Object.assign(st, { rodando:false, inicioMs:null, acumulado:0, primeiroInicio:null,
+                           ativoMs:0, ociosoMs:0, pausas:0 });
+  salvar(); render();
+};
+
+/* ---------- local ---------- */
+$('localInput').oninput = e => { st.local = e.target.value.trim(); salvar(); render(); };
+
+function avisar(id, texto, tipo){ const el = $(id); el.textContent = texto; el.className = 'aviso ' + (tipo||''); }
+
+$('btGps').onclick = () => {
+  if(!navigator.geolocation) return avisar('avisoGps','Este navegador não oferece localização.','erro');
+  avisar('avisoGps','Obtendo localização...');
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    const coord = lat.toFixed(5) + ', ' + lon.toFixed(5);
+    let nome = '';
+    try{
+      const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=pt-BR&lat='
+                            + lat + '&lon=' + lon);
+      if(!r.ok) throw new Error(r.status);
+      const a = (await r.json()).address || {};
+      nome = [a.city || a.town || a.village || a.municipality, a.state].filter(Boolean).join(', ');
+    }catch(e){ console.error(e); }
+    st.local = nome ? nome + ' (' + coord + ')' : coord;
+    $('localInput').value = st.local;
+    salvar(); render();
+    avisar('avisoGps', nome ? 'Local obtido pelo GPS, precisão de ' + Math.round(pos.coords.accuracy) + ' m.'
+                            : 'Coordenadas obtidas. O nome da cidade não pôde ser consultado.', nome ? 'ok' : 'erro');
+  }, err => {
+    avisar('avisoGps', err.code === 1 ? 'Permissão de localização negada. Digite o local.'
+                                      : 'Não foi possível obter a localização. Digite o local.', 'erro');
+  }, { enableHighAccuracy:true, timeout:15000 });
+};
+
+/* ---------- atividade do computador ---------- */
+$('btAtividade').onclick = async () => {
+  if(!('IdleDetector' in window))
+    return avisar('avisoAtv','Detecção indisponível neste navegador. Use Chrome ou Edge de computador.','erro');
+  try{
+    if(await IdleDetector.requestPermission() !== 'granted')
+      return avisar('avisoAtv','Permissão negada. A contagem de atividade ficou desligada.','erro');
+    const d = new IdleDetector();
+    d.addEventListener('change', () => {
+      const ativoAgora = d.userState === 'active' && d.screenState === 'unlocked';
+      if(usuarioAtivo && !ativoAgora && st.rodando){ st.pausas++; salvar(); }
+      usuarioAtivo = ativoAgora;
+      render();
+    });
+    await d.start({ threshold: LIMITE_OCIOSO });
+    detector = d; ultimoTick = Date.now();
+    $('btAtividade').disabled = true;
+    avisar('avisoAtv','Detecção ativa. Uma pausa conta após 1 minuto sem teclado e mouse.','ok');
+    render();
+  }catch(e){
+    console.error(e);
+    avisar('avisoAtv','Não foi possível ativar a detecção de atividade.','erro');
+  }
+};
+
+/* ---------- janela flutuante ---------- */
+$('btPip').onclick = async () => {
+  if(!('documentPictureInPicture' in window))
+    return avisar('avisoPip','Janela flutuante indisponível neste navegador. Use Chrome ou Edge de computador.','erro');
+  if(janelaPip){ janelaPip.focus(); return; }
+  try{
+    const w = await documentPictureInPicture.requestWindow({ width:340, height:330 });
+    janelaPip = w;
+    w.document.title = 'Cronômetro';
+    w.document.head.append(document.querySelector('style').cloneNode(true));
+    w.document.body.className = 'pip';
+    w.document.body.append($('painel'));
+    // relogio proprio da janela flutuante, que nao sofre atraso com a aba em segundo plano
+    timerPip = w.setInterval(tick, 250);
+    avisar('avisoPip','Janela flutuante aberta. Feche a janela para o painel voltar para cá.','ok');
+    w.addEventListener('pagehide', () => {
+      w.clearInterval(timerPip); timerPip = null; janelaPip = null;
+      $('suporte').append($('painel'));
+      avisar('avisoPip','');
+    });
+  }catch(e){
+    console.error(e);
+    avisar('avisoPip','Não foi possível abrir a janela flutuante.','erro');
+  }
+};
+
+carregar();
+$('localInput').value = st.local || '';
+setInterval(() => { if(!janelaPip) tick(); }, 250);
+setInterval(salvar, 5000);
+render();
+</script>
+</body>
+</html>
