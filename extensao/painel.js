@@ -1,3 +1,15 @@
+// Aberto com dois cliques, fora do Chrome como extensao, nada funciona: avisa e para.
+if(!(window.chrome && chrome.runtime && chrome.runtime.id && chrome.storage)){
+  document.querySelector('.wrap').innerHTML =
+    '<h1>Cronômetro de atividade</h1>' +
+    '<div class="card" style="border-color:#dc2626"><h2 style="color:#dc2626">Este arquivo foi aberto direto da pasta</h2>' +
+    '<p>Assim o cronômetro não funciona. Ele precisa ser instalado como extensão do Chrome.</p>' +
+    '<p>1. Abra uma aba nova e digite chrome://extensions na barra de endereço.</p>' +
+    '<p>2. Ligue o Modo do desenvolvedor, no canto superior direito.</p>' +
+    '<p>3. Clique em Carregar sem compactação e escolha a pasta extensao, a mesma onde está este arquivo.</p>' +
+    '<p>4. Clique no ícone de quebra-cabeça do Chrome e depois em Cronômetro de atividade.</p></div>';
+  throw new Error('Painel aberto fora da extensão');
+}
 const cache = {};
 // o painel muda de janela ao flutuar, por isso as referencias ficam guardadas
 const $ = id => cache[id] || (cache[id] = document.getElementById(id));
