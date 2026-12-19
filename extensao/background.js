@@ -11,8 +11,18 @@ function nova(){
 async function ler(){ const r = await chrome.storage.local.get('sessao'); return r.sessao || nova(); }
 async function gravar(s){ await chrome.storage.local.set({ sessao:s }); }
 
+// Nenhuma chamada ao navegador pode travar a fila: passado o prazo, vale o valor padrao.
+function comPrazo(p, ms, padrao){
+  return Promise.race([p, new Promise(r => setTimeout(() => r(padrao), ms))]);
+}
+async function seguro(fn, padrao){
+  try{ return await comPrazo(fn(), 3000, padrao); }catch(e){ console.error(e); return padrao; }
+}
 let fila = Promise.resolve();
-function naFila(fn){ fila = fila.then(fn).catch(e => console.error(e)); return fila; }
+function naFila(fn){
+  fila = fila.then(() => comPrazo(fn(), 10000)).catch(e => console.error(e));
+  return fila;
+}
 // le, altera e grava a sessao, um evento por vez
 function comSessao(fn){ return naFila(async () => { const s = await ler(); const r = await fn(s); await gravar(s); return r; }); }
 
@@ -23,10 +33,10 @@ function limpar(url){
 }
 
 async function contexto(){
-  const estado = await chrome.idle.queryState(OCIOSO_S);
+  const estado = await seguro(() => chrome.idle.queryState(OCIOSO_S), 'active');
   if(estado === 'locked') return { tipo:'bloqueado' };
   if(estado === 'idle') return { tipo:'ocioso' };
-  const janelas = await chrome.windows.getAll({ populate:true });
+  const janelas = await seguro(() => chrome.windows.getAll({ populate:true }), []);
   const w = janelas.find(j => j.focused);
   if(!w) return { tipo:'fora' };
   const aba = (w.tabs || []).find(t => t.active);
@@ -58,26 +68,33 @@ async function atualizar(s, retro){
 }
 
 async function contarAbas(s){
-  const n = (await chrome.tabs.query({})).length;
+  const abas = await seguro(() => chrome.tabs.query({}), null);
+  if(!abas) return;
+  const n = abas.length;
   if(s.abasNoInicio === null) s.abasNoInicio = n;
   if(s.maxAbas === null || n > s.maxAbas) s.maxAbas = n;
 }
 
 /* ---------- comandos do painel ---------- */
+// O cronometro muda de estado e e gravado antes de qualquer consulta de atividade,
+// para que uma falha no registro nunca impeca o inicio.
 chrome.runtime.onMessage.addListener((msg, _de, responder) => {
-  comSessao(async s => {
-    const agora = Date.now();
+  let erro = '';
+  naFila(async () => {
+    const s = await ler(), agora = Date.now();
     if(msg.acao === 'iniciar' && !s.rodando){
       s.rodando = true; s.inicioMs = agora; s.ultimoFim = null;
       if(!s.primeiroInicio) s.primeiroInicio = agora;
-      await contarAbas(s); await atualizar(s);
+      await gravar(s);
+      try{ await contarAbas(s); await atualizar(s); }catch(e){ console.error(e); erro = String(e && e.message || e); }
     }else if(msg.acao === 'pausar' && s.rodando){
       s.acumulado += agora - s.inicioMs; s.rodando = false; s.inicioMs = null; s.ultimoFim = agora;
       fecharSegmento(s, agora);
     }else if(msg.acao === 'zerar'){
       Object.assign(s, nova());
     }
-  }).then(() => responder({ ok:true }));
+    await gravar(s);
+  }).then(() => responder({ ok:true, erro }));
   return true;
 });
 

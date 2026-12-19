@@ -7,7 +7,43 @@ let sessao = null, meta = { nome:'', atividade:'', local:'' };
 let janelaPip = null;
 
 function avisar(id, texto, tipo){ const el = $(id); el.textContent = texto; el.className = 'aviso ' + (tipo || ''); }
-const comando = acao => chrome.runtime.sendMessage({ acao });
+const semResposta = ms => new Promise(r => setTimeout(() => r(null), ms));
+
+// Reserva: se o registro de atividade nao responder, o proprio painel liga e desliga o cronometro.
+async function cronometroLocal(acao){
+  const r = await chrome.storage.local.get('sessao');
+  const s = r.sessao || { rodando:false, inicioMs:null, acumulado:0, primeiroInicio:null, ultimoFim:null, ultimoVisto:null,
+                          segmentos:[], paginas:[], abasCriadas:0, abasFechadas:0, abasNoInicio:null, maxAbas:null, avisos:[] };
+  const agora = Date.now();
+  if(acao === 'iniciar' && !s.rodando){ s.rodando = true; s.inicioMs = agora; s.ultimoFim = null; if(!s.primeiroInicio) s.primeiroInicio = agora; }
+  else if(acao === 'pausar' && s.rodando){
+    s.acumulado += agora - s.inicioMs; s.rodando = false; s.inicioMs = null; s.ultimoFim = agora;
+    const u = s.segmentos[s.segmentos.length - 1]; if(u && !u.fim) u.fim = agora;
+  }else if(acao === 'zerar'){
+    Object.assign(s, { rodando:false, inicioMs:null, acumulado:0, primeiroInicio:null, ultimoFim:null, segmentos:[], paginas:[],
+                       abasCriadas:0, abasFechadas:0, abasNoInicio:null, maxAbas:null, avisos:[] });
+  }
+  await chrome.storage.local.set({ sessao:s });
+  sessao = s; render();
+}
+
+async function comando(acao){
+  let motivo = '';
+  try{
+    const r = await Promise.race([chrome.runtime.sendMessage({ acao }), semResposta(4000)]);
+    if(r && r.ok){
+      avisar('avisoPip', r.erro ? 'Cronômetro ligado, mas o registro de atividade falhou: ' + r.erro : '', r.erro ? 'erro' : '');
+      return;
+    }
+    motivo = 'sem resposta em 4 segundos';
+  }catch(e){ motivo = String(e && e.message || e); }
+  try{
+    await cronometroLocal(acao);
+    avisar('avisoPip', 'O cronômetro funciona, mas o registro de atividade não respondeu (' + motivo + ').', 'erro');
+  }catch(e){
+    avisar('avisoPip', 'Falha ao ligar o cronômetro: ' + String(e && e.message || e) + '. Registro: ' + motivo, 'erro');
+  }
+}
 
 function render(){
   const d = new Date();
@@ -116,4 +152,5 @@ chrome.storage.local.get(['sessao', 'meta']).then(r => {
   for(const campo of ['nome', 'atividade', 'local']) $(campo).value = meta[campo] || '';
   render();
 });
+document.getElementById('versao').textContent = 'Versão ' + chrome.runtime.getManifest().version;
 setInterval(() => { if(!janelaPip) render(); }, 250);

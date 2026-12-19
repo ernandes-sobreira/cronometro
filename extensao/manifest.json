@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cronômetro de atividade",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Cronômetro com janela flutuante que registra abas, tempo fora do Chrome e tempo sem teclado e mouse, e gera um relatório em Word.",
   "permissions": ["tabs", "idle", "storage", "unlimitedStorage", "alarms", "geolocation"],
   "background": { "service_worker": "background.js" },
